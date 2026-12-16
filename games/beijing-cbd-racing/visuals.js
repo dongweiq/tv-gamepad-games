@@ -83,7 +83,7 @@ export function createVisuals(scene, renderer) {
   const ground=new THREE.MeshStandardMaterial({map:noise('#242b30'),roughness:1});ground.map.repeat.set(180,180);
   const roof=new THREE.MeshStandardMaterial({color:0x202937,roughness:.88,side:THREE.DoubleSide});
   const labels=[],beacons=[];
-  function label(text,x,y,z,width=30){
+  function label(text,x,y,z,width=18){
     const map=texture(512,96,c=>{c.fillStyle='#0b1927e8';c.beginPath();c.roundRect(2,2,508,92,22);c.fill();c.strokeStyle='#bdd8df88';c.lineWidth=2;c.stroke();c.fillStyle='#ffcc83';c.beginPath();c.arc(32,48,8,0,Math.PI*2);c.fill();c.fillStyle='#fff';c.font='bold 40px "Microsoft YaHei",sans-serif';c.textAlign='center';c.fillText(text,274,63);});
     const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false}));s.position.set(x,y,z);s.scale.set(width,width*96/512,1);scene.add(s);labels.push(s);return s;
   }

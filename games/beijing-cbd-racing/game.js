@@ -1,6 +1,6 @@
 import * as THREE from './lib/three.module.min.js';
-import { createVisuals } from './visuals.js';
-import { KeybindSettings } from './keybinds.js';
+import { createVisuals } from './visuals.js?v=4';
+import { KeybindSettings } from './keybinds.js?v=4';
 
 // All coordinates remain in CBD_DATA metres (x east, z south).
 const DATA = window.CBD_DATA;
@@ -162,7 +162,7 @@ function addLandmarks(){
       const geo=m.geometry.clone(),uv=geo.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,uv.getX(i)*Math.max(m.scale.x,m.scale.z)/24,uv.getY(i)*m.scale.y/48);}m.geometry=geo;m.material=facade;
     }});
     if(l.n==='世贸天阶')for(let x=-90;x<=90;x+=10)for(const z of [-10,10])art.sprite(g,x,h-5,z,4,0xffd4a0,.7);
-    art.beacon(l.p[0],h+4,l.p[1]);makeLabel(l.n,l.p[0],h+25,l.p[1]);
+    art.beacon(l.p[0],h+4,l.p[1]);art.label(l.n,l.p[0],h+25,l.p[1],42);
     // Landmark bases participate in the same spatial collision grid.
     const half=l.n==='世贸天阶'?0:l.n==='国贸三期'?13:25;
     if(half)addCollider({minX:l.p[0]-half,maxX:l.p[0]+half,minZ:l.p[1]-half,maxZ:l.p[1]+half});
