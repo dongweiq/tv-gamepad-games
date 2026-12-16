@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手柄测试游戏 · 吃星星</title>
+<style>
+  html, body { margin:0; height:100%; background:#0b1020; overflow:hidden;
+    font-family:"PingFang SC","Microsoft YaHei",sans-serif; color:#fff; }
+  #wrap { height:100%; display:flex; align-items:center; justify-content:center; }
+  canvas { background:linear-gradient(180deg,#16213f,#0b1020); border-radius:12px;
+    box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  #hud { position:fixed; top:18px; left:24px; font-size:20px; line-height:1.6;
+    text-shadow:0 2px 6px rgba(0,0,0,.7); pointer-events:none; }
+  #status { position:fixed; bottom:18px; left:24px; font-size:16px; opacity:.9;
+    text-shadow:0 2px 6px rgba(0,0,0,.7); pointer-events:none; }
+  #help { position:fixed; bottom:18px; right:24px; font-size:15px; opacity:.75;
+    text-align:right; line-height:1.7; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1280" height="720"></canvas></div>
+<div id="hud">⭐ 分数 <span id="score">0</span>　⏱ <span id="time">60</span>s</div>
+<div id="status">🎮 手柄未连接 — 连上后按任意键</div>
+<div id="help">左摇杆 / WASD 移动 · A / 空格 冲刺<br>Start / P 暂停 · B / R 重开</div>
+
+<script src="gamepad-input.js"></script>
+<script>
+(function () {
+  'use strict';
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  // 画布按窗口等比缩放（电视上全屏时自动铺满 16:9）
+  function fit() {
+    var s = Math.min(innerWidth / W, innerHeight / H);
+    canvas.style.width = (W * s) + 'px';
+    canvas.style.height = (H * s) + 'px';
+  }
+  addEventListener('resize', fit); fit();
+
+  var keys = {};
+  addEventListener('keydown', function (e) {
+    keys[e.code] = true;
+    if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+    if (e.code === 'KeyP') togglePause();
+    if (e.code === 'KeyR') reset();
+  });
+  addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+  var player, stars, score, timeLeft, paused, over, lastTs;
+  function spawnStar() {
+    return { x: 60 + Math.random() * (W - 120), y: 80 + Math.random() * (H - 140),
+             r: 16, phase: Math.random() * Math.PI * 2 };
+  }
+  function reset() {
+    player = { x: W / 2, y: H / 2, r: 26, dashCd: 0 };
+    stars = []; for (var i = 0; i < 5; i++) stars.push(spawnStar());
+    score = 0; timeLeft = 60; paused = false; over = false;
+  }
+  function togglePause() { if (!over) paused = !paused; }
+  reset();
+
+  function update(dt) {
+    Pad.update();
+    document.getElementById('status').textContent = Pad.connected
+      ? '🎮 手柄已连接' : '🎮 手柄未连接 — 连上后按任意键（键盘也能玩）';
+
+    if (Pad.justPressed('start')) togglePause();
+    if (Pad.justPressed('b')) reset();
+    if (paused || over) return;
+
+    // 输入合并：左摇杆（模拟量）+ 十字键 + WASD/方向键
+    var ix = Pad.axis.x, iy = Pad.axis.y;
+    if (Pad.dir.left || keys.KeyA || keys.ArrowLeft) ix -= 1;
+    if (Pad.dir.right || keys.KeyD || keys.ArrowRight) ix += 1;
+    if (Pad.dir.up || keys.KeyW || keys.ArrowUp) iy -= 1;
+    if (Pad.dir.down || keys.KeyS || keys.ArrowDown) iy += 1;
+    var mag = Math.hypot(ix, iy);
+    if (mag > 1) { ix /= mag; iy /= mag; }
+
+    // A / 空格冲刺，带冷却
+    player.dashCd = Math.max(0, player.dashCd - dt);
+    var dash = (Pad.justPressed('a') || keys.Space) && player.dashCd === 0;
+    var speed = dash ? 1100 : 420;
+    if (dash) { player.dashCd = 0.8; Pad.rumble(0.35, 90); }
+
+    player.x = Math.max(player.r, Math.min(W - player.r, player.x + ix * speed * dt));
+    player.y = Math.max(player.r, Math.min(H - player.r, player.y + iy * speed * dt));
+
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; over = true; }
+
+    stars.forEach(function (s, i) {
+      s.phase += dt * 3;
+      if (Math.hypot(s.x - player.x, s.y - player.y) < s.r + player.r) {
+        score += 10; stars[i] = spawnStar(); Pad.rumble(0.5, 120);
+      }
+    });
+
+    document.getElementById('score').textContent = score;
+    document.getElementById('time').textContent = Math.ceil(timeLeft);
+  }
+
+  function drawStar(x, y, r, phase) {
+    var rr = r * (1 + Math.sin(phase) * 0.12);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(phase * 0.3);
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rad = i % 2 === 0 ? rr : rr * 0.45;
+      var a = i * Math.PI / 5 - Math.PI / 2;
+      ctx[i === 0 ? 'moveTo' : 'lineTo'](Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ffd94d'; ctx.shadowColor = '#ffb700'; ctx.shadowBlur = 18;
+    ctx.fill(); ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    stars.forEach(function (s) { drawStar(s.x, s.y, s.r, s.phase); });
+
+    // 玩家：小圆脸，冲刺冷却用外圈表示
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff8fab'; ctx.shadowColor = 'rgba(255,143,171,.8)'; ctx.shadowBlur = 24;
+    ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#40202c';
+    ctx.beginPath(); ctx.arc(player.x - 9, player.y - 4, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(player.x + 9, player.y - 4, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(player.x, player.y + 4, 8, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#40202c'; ctx.stroke();
+    if (player.dashCd > 0) {
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.r + 7, -Math.PI / 2,
+              -Math.PI / 2 + (1 - player.dashCd / 0.8) * Math.PI * 2);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#7ee0ff'; ctx.stroke();
+    }
+
+    if (paused || over) {
+      ctx.fillStyle = 'rgba(5,8,20,.65)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.font = 'bold 64px sans-serif';
+      ctx.fillText(over ? '时间到！得分 ' + score : '已暂停', W / 2, H / 2 - 10);
+      ctx.font = '28px sans-serif'; ctx.fillStyle = '#cdd7ff';
+      ctx.fillText(over ? '按 B 或 R 再来一局' : '按 Start 或 P 继续', W / 2, H / 2 + 52);
+    }
+  }
+
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    var dt = Math.min(0.05, (ts - (lastTs || ts)) / 1000); lastTs = ts;
+    update(dt); draw();
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
