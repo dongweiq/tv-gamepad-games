@@ -1,5 +1,6 @@
 import * as THREE from './lib/three.module.min.js';
 import { createVisuals } from './visuals.js';
+import { KeybindSettings } from './keybinds.js';
 
 // All coordinates remain in CBD_DATA metres (x east, z south).
 const DATA = window.CBD_DATA;
@@ -195,7 +196,7 @@ function addTrack(){
     const p=curve.getPointAt(i/lampCount),f=curve.getTangentAt(i/lampCount),n=new THREE.Vector3(f.z,0,-f.x);
     p.addScaledVector(n,i%2?15:-15);dummy.position.set(p.x,5,p.z);dummy.scale.set(.45,10,.45);dummy.updateMatrix();poles.setMatrixAt(i,dummy.matrix);
     dummy.position.y=10;dummy.scale.set(3,.3,1.5);dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);
-    art.sprite(scene,p.x,10,p.z,6,0xffcf8b,.48);art.patch(scene,p.x,.29,p.z,15,22,art.glow,0xffbf74,.13);
+    art.sprite(scene,p.x,10,p.z,9,0xffd49a,.82);art.patch(scene,p.x,.29,p.z,20,28,art.glow,0xffbf74,.25);
   }
   scene.add(poles,heads);
   const trees=[];for(let i=0;i<trackLength/40;i++){const t=i/Math.ceil(trackLength/40),p=curve.getPointAt(t),f=curve.getTangentAt(t);p.addScaledVector(new THREE.Vector3(f.z,0,-f.x),i%2?20:-20);trees.push(p);}art.trees(trees);
@@ -217,6 +218,9 @@ function createCar(color){
   for(let i=0;i<levels.length-1;i++){const [z,w,y]=levels[i],[zz,ww,yy]=levels[i+1];quad(body,[-w,y,z],[w,y,z],[ww,yy,zz],[-ww,yy,zz]);for(const sign of [-1,1])quad(body,[w*sign,.4,z],[ww*sign,.4,zz],[ww*sign,yy,zz],[w*sign,y,z]);}
   const shell=new THREE.Mesh(geometry(body),paint);shell.material.side=THREE.DoubleSide;g.add(shell);
   const cabin=box(g,0,1.48,-.35,2.15,.9,2.55,0x101e2b);cabin.material=new THREE.MeshPhysicalMaterial({color:0x132535,metalness:.6,roughness:.12,clearcoat:1});
+  // A thin warm belt catches the sunset and separates the body planes at TV
+  // viewing distance.
+  for(const z of [-1.15,.85]){const belt=box(g,0,1.12,z,1.56,.08,.08,0xffc56f,true);belt.material=new THREE.MeshStandardMaterial({color:0xffc56f,emissive:0xff7a36,emissiveIntensity:.45,roughness:.3});}
   const wing=box(g,0,1.5,-2.55,3.25,.14,.65,color);wing.material=paint;
   for(const x of [-1.05,1.05])box(g,x,1.16,-2.55,.12,.7,.13,0x1e2430);
   const hubMap=art.texture(128,128,c=>{c.fillStyle='#1d2532';c.fillRect(0,0,128,128);c.strokeStyle='#c9d4dd';c.lineWidth=7;c.beginPath();c.arc(64,64,48,0,Math.PI*2);c.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(64,64);c.lineTo(64+Math.cos(a)*44,64+Math.sin(a)*44);c.stroke();}});
@@ -240,19 +244,26 @@ function createCar(color){
 
 const players=[0,1].map(i=>({id:i,name:`${i+1}P`,color:i?'#58bbff':'#ff6076',...createCar(i?0x277de0:0xe33f59),pos:new THREE.Vector3(),yaw:0,speed:0,nitro:1,next:1,lap:1,passed:0,finished:false,finishTime:0,rank:0,hitCooldown:0,resetCooldown:0,boosting:false}));
 const keys=new Set(),pressed=new Set();
+const settings=new KeybindSettings(root);
+let readySelection=0;
 const reserved=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftRight','Escape'];
-addEventListener('keydown',e=>{if(reserved.includes(e.code))e.preventDefault();if(!keys.has(e.code))pressed.add(e.code);keys.add(e.code);});
+addEventListener('keydown',e=>{
+  if(reserved.includes(e.code)||settings.open)e.preventDefault();
+  const wasDown=keys.has(e.code);keys.add(e.code);
+  if(settings.keydown(e,keys))return;
+  if(!wasDown)pressed.add(e.code);
+});
 addEventListener('keyup',e=>{keys.delete(e.code);});
 addEventListener('blur',()=>{keys.clear();pressed.clear();if(phase==='racing'||phase==='countdown')paused=true;});
 let phase='ready',paused=false,countdown=3,raceTime=0,restartHold=0,restartLatched=false,finishOrder=[],last=performance.now();
 const down=code=>keys.has(code);
 function controls(i){
-  const pad=window.Pads[i],left=i?'ArrowLeft':'KeyA',right=i?'ArrowRight':'KeyD',up=i?'ArrowUp':'KeyW',back=i?'ArrowDown':'KeyS';
-  // axis carries analog steering; dir supplies digital D-pad at a neutral stick.
+  const pad=window.Pads[i];
   const steer=pad.axis.x || ((pad.dir.right?1:0)-(pad.dir.left?1:0));
-  return {steer:THREE.MathUtils.clamp(steer+(down(right)?1:0)-(down(left)?1:0),-1,1),
-    gas:Math.max(pad.value('rt'),down(up)?1:0),brake:Math.max(pad.value('lt'),down(back)?1:0),
-    boost:pad.held('a')||down(i?'ShiftRight':'Space'),reset:pad.justPressed('y')||pressed.has(i?'Enter':'KeyY')};
+  if(settings.open||settings.gate)return {steer:0,gas:0,brake:0,boost:false,reset:false};
+  return {steer:THREE.MathUtils.clamp(steer+settings.steering(i,keys),-1,1),
+    gas:Math.max(pad.value('rt'),settings.action(i,'gas',keys)?1:0),brake:Math.max(pad.value('lt'),settings.action(i,'brake',keys)?1:0),
+    boost:pad.held('a')||settings.action(i,'boost',keys),reset:pad.justPressed('y')||settings.action(i,'reset',pressed)};
 }
 function resetPlayer(p){
   const safe=checkpoints[(p.next-1+checkpoints.length)%checkpoints.length];
@@ -353,19 +364,21 @@ function drawMap(){
 function drawHUD(){
   ctx.setTransform(hud.width/W,0,0,hud.height/H,0,0);ctx.clearRect(0,0,W,H);
   players.forEach((p,i)=>{
-    const x=i*640+36,speed=Math.round(Math.abs(p.speed)*3.6);
+    if(phase==='ready') { /* establish both split views from the same safe angle */ }
+    const x=i*640+28,speed=Math.round(Math.abs(p.speed)*3.6);
     const ranking=[...players].sort((a,b)=>{
       if(a.finished||b.finished)return a.finished&&b.finished?a.rank-b.rank:a.finished?-1:1;
       return (b.passed+nearestTrack(b.pos).s/trackLength)-(a.passed+nearestTrack(a.pos).s/trackLength);
     }).findIndex(q=>q===p)+1;
-    panel(x-8,84,151,68);text(`${p.name}  第 ${ranking} 名`,x+4,112,22,p.color);text(`圈数 ${p.lap} / 3`,x+4,141,22);
+    if(phase==='ready') return;
+    panel(x-8,78,128,56);text(`${p.name}  第 ${ranking} 名`,x+4,101,18,p.color);text(`圈数 ${p.lap} / 3`,x+4,124,18);
     const segment=nearestTrack(p.pos).index/SAMPLE_COUNT;
     ctx.fillStyle='#1b5688e0';ctx.beginPath();ctx.roundRect(x+156,84,255,43,7);ctx.fill();ctx.strokeStyle='#b3d9ff99';ctx.stroke();
     text(DATA.trackNames[Math.min(DATA.trackNames.length-1,Math.floor(segment*DATA.trackNames.length))],x+283,113,22,'#fff','center');
-    const sx=x+66,sy=601;panel(x-8,535,192,132);
-    ctx.lineWidth=5;ctx.strokeStyle='#cedfe32b';ctx.beginPath();ctx.arc(sx,sy,51,Math.PI*.78,Math.PI*2.22);ctx.stroke();
-    ctx.strokeStyle=p.color;ctx.beginPath();ctx.arc(sx,sy,51,Math.PI*.78,Math.PI*.78+Math.PI*1.44*Math.min(speed/360,1));ctx.stroke();
-    text(String(speed).padStart(3,'0'),sx,sy+7,40,'#fff','center');text('km/h',sx,sy+31,20,'#b9cbd5','center');
+    const sx=x+58,sy=604;panel(x-8,554,168,112);
+    ctx.lineWidth=4;ctx.strokeStyle='#cedfe32b';ctx.beginPath();ctx.arc(sx,sy,43,Math.PI*.78,Math.PI*2.22);ctx.stroke();
+    ctx.strokeStyle=p.color;ctx.beginPath();ctx.arc(sx,sy,43,Math.PI*.78,Math.PI*.78+Math.PI*1.44*Math.min(speed/360,1));ctx.stroke();
+    text(String(speed).padStart(3,'0'),sx,sy+6,32,'#fff','center');text('km/h',sx,sy+27,16,'#b9cbd5','center');
     const nitro=ctx.createLinearGradient(x,0,x+166,0);nitro.addColorStop(0,'#2788e6');nitro.addColorStop(1,'#8bfff1');
     ctx.fillStyle='#ffffff20';ctx.fillRect(x,647,166,5);ctx.fillStyle=nitro;ctx.fillRect(x,647,p.nitro*166,5);
     drawArrow(p,x+145,585);text('N₂',x+145,629,20,'#98e9f6','center');
@@ -376,14 +389,14 @@ function drawHUD(){
     if(p.finished){panel(x,290,310,100);text(`第 ${p.rank} 名 · 完赛`,x+155,330,32,p.color,'center');text(`${p.finishTime.toFixed(2)} 秒`,x+155,365,22,'#fff','center');}
   });
   ctx.fillStyle='#ffffff55';ctx.fillRect(639,0,2,H);
-  drawMap();
-  text(`比赛 ${raceTime.toFixed(1)} s`,640,37,22,'#f4ddad','center');
+  if(phase!=='ready') drawMap();
+  if(phase!=='ready'){panel(545,12,190,38);text(`比赛 ${raceTime.toFixed(1)} s`,640,38,20,'#f4ddad','center');}
   if(phase==='ready'||paused||phase==='finished'){
     panel(330,247,620,207);
     text(phase==='ready'?'北京 CBD · 日落大奖赛':paused?'比赛暂停':'比赛结束',640,296,38,'#ffe0aa','center');
-    text(phase==='ready'?'A / Start / 空格 开始  ·  共 3 圈':paused?'Start / P / Esc 继续':'A / Start / 空格 再赛一局',640,341,24,'#fff','center');
-    text('长按 B / R 0.7 秒重开',640,380,22,'#c2d2e9','center');
-    text('1P Y 复位  ·  2P Enter 复位',640,416,22,'#c2d2e9','center');
+    text(phase==='ready'?`${readySelection===0?'▶ ':''}开始比赛  ·  A / Start / 空格 / Enter  ·  共 3 圈`:paused?'Start / P / Esc 继续':'A / Start / 空格 再赛一局',640,341,24,'#fff','center');
+    text(phase==='ready'?`${readySelection===1?'▶ ':''}键位设置  ·  ↑↓ 选择，A / Enter 确认  ·  Y / K 直达`:'长按已绑定的重开键 0.7 秒重开',640,380,22,'#c2d2e9','center');
+    text(phase==='ready'?'小米 / 盖世小鸡支持自动识别，也可手动选预设':'复位 / 暂停键可在开始页键位设置中修改',640,416,22,'#c2d2e9','center');
   }else if(phase==='countdown'){
     ctx.save();ctx.translate(640,345);const pulse=1+(countdown%1)*.18;ctx.scale(pulse,pulse);text(`${Math.ceil(countdown)}`,0,25,100,'#ffdfa1','center');ctx.restore();
   }else if(raceTime<1)text('GO!',640,325,72,'#6cffe2','center');
@@ -400,9 +413,16 @@ function render(dt){
     const braking=active&&controls(p.id).brake>0;p.brakeLights.forEach(s=>{s.material.opacity=braking?.95:.25;s.scale.setScalar(braking?2.8:1.7);});
     p.flames.forEach((s,i)=>s.scale.y=2.5+Math.sin(visualTime*35+i)*.7);
     const forward=new THREE.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw));
-    const target=p.pos.clone().addScaledVector(forward,-18-Math.abs(p.speed)*.065);target.y=8.5;
-    const c=cameras[p.id];c.position.lerp(target,1-Math.exp(-4*dt));
-    const fov=62+Math.min(Math.abs(p.speed)/100,1)*10;c.fov=THREE.MathUtils.lerp(c.fov,fov,1-Math.exp(-3*dt));c.updateProjectionMatrix();
+    const c=cameras[p.id];
+    if(phase==='ready'){
+      const start=checkpoints[0], f=start.forward;
+      c.position.copy(start.point).addScaledVector(f,-46); c.position.y=25;
+      c.lookAt(start.point.clone().addScaledVector(f,18).setY(5)); c.fov=58; c.updateProjectionMatrix();
+    }else{
+      const target=p.pos.clone().addScaledVector(forward,-18-Math.abs(p.speed)*.065);target.y=8.5;
+      c.position.lerp(target,1-Math.exp(-4*dt));
+      const fov=62+Math.min(Math.abs(p.speed)/100,1)*10;c.fov=THREE.MathUtils.lerp(c.fov,fov,1-Math.exp(-3*dt));c.updateProjectionMatrix();
+    }
     if(p.boosting&&active){c.position.x+=Math.sin(visualTime*47+p.id)*.035;c.position.y+=Math.sin(visualTime*53)*.025;}
     const look=p.pos.clone().addScaledVector(forward,12);look.x+=forward.z*turn*80;look.z-=forward.x*turn*80;look.y=2;c.lookAt(look);
   });
@@ -415,21 +435,29 @@ function render(dt){
     checkpoints.forEach((cp,index)=>cp.bars.forEach(m=>{m.material=material(index===players[i].next?0x72ffcd:0x506579,index===players[i].next);}));
     art.update(visualTime,cameras[i]);renderer.render(scene,cameras[i]);
   }
-  renderer.setScissorTest(false);document.getElementById('help').style.display=phase==='ready'?'flex':'none';drawHUD();
+  renderer.setScissorTest(false);document.getElementById('help').style.display=phase==='ready'&&!settings.open?'flex':'none';drawHUD();
 }
 function loop(now){
   Pad.update(); // Exactly one shared update per frame, before reading either pad.
   requestAnimationFrame(loop);
   const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
-  const start=Pad.justPressed('start')||Pads[1].justPressed('start');
-  const accept=Pad.justPressed('a')||Pads[1].justPressed('a')||pressed.has('Space');
-  if((phase==='ready'||phase==='finished')&&(start||accept))resetRace();
-  else if((phase==='racing'||phase==='countdown')&&(start||pressed.has('KeyP')||pressed.has('Escape')))paused=!paused;
-  const restartHeld=down('KeyR')||Pad.held('b')||Pads[1].held('b');
-  if(!restartHeld){restartHold=0;restartLatched=false;}
-  else if(!restartLatched)restartHold+=dt;
-  if(restartHold>=.7){resetRace();restartLatched=true;}
-  if(!paused){
+  const blocked=settings.update(keys,pressed);
+  const start=Pads.some(p=>p.justPressed('start'));
+  const accept=Pads.some(p=>p.justPressed('a'))||pressed.has('Space')||pressed.has('Enter');
+  if(!blocked){
+    if(phase==='ready'){
+      if(pressed.has('ArrowUp')||pressed.has('ArrowDown')||Pads.some(p=>(p.dir.up||p.dir.down)&&!p._menuVertical))readySelection=1-readySelection;
+      if(pressed.has('KeyK')||Pads.some(p=>p.justPressed('y'))||readySelection===1&&accept)settings.show(keys);
+      else if(start||accept)resetRace();
+    }else if(phase==='finished'&&(start||accept))resetRace();
+    else if((phase==='racing'||phase==='countdown')&&(start||[0,1].some(i=>settings.action(i,'pause',pressed))))paused=!paused;
+    const restartHeld=[0,1].some(i=>settings.action(i,'restart',keys)||Pads[i].held('b'));
+    if(!restartHeld){restartHold=0;restartLatched=false;}
+    else if(!restartLatched)restartHold+=dt;
+    if(restartHold>=.7){resetRace();restartLatched=true;}
+  }
+  Pads.forEach(p=>p._menuVertical=p.dir.up||p.dir.down);
+  if(!paused&&!blocked&&!settings.open){
     if(phase==='countdown'){countdown-=dt;if(countdown<=0)phase='racing';}
     else if(phase==='racing'){
       raceTime+=dt;

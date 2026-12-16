@@ -13,13 +13,19 @@
     #padStatus{position:absolute;left:2.8%;top:3%;font-size:clamp(12px,1.72vw,22px);color:#bce8db;text-shadow:0 2px 3px #000;pointer-events:none}
     #help{position:absolute;left:2.8%;right:2.8%;bottom:4%;display:flex;justify-content:space-between;font-size:clamp(11px,1.56vw,20px);line-height:1.5;color:#d2deeb;background:#0a1728d9;border:1px solid #a4c6de44;border-radius:12px;padding:14px 18px;text-shadow:0 2px 3px #000;pointer-events:none}
     #help span{width:47%}
+    #keybinds{position:absolute;inset:6% 3% 4%;z-index:5;background:#0a1728f5;border:2px solid #a4c6de88;border-radius:16px;padding:1% 2%;font-size:clamp(12px,1.56vw,20px);overflow:auto}
+    #keybinds[hidden]{display:none}#keybinds h1{font-size:1.5em;margin:0;text-align:center;color:#ffe0aa}#keybinds h2{font-size:1.15em;margin:0 0 4px}#keybinds p{margin:5px 0;text-align:center}
+    .settings-columns{display:flex;gap:2%;margin-top:8px}.settings-player{width:49%;padding:8px;border:2px solid transparent;border-radius:10px}.settings-player.active{border-color:#93dce9}
+    .device-name{height:3.5em;overflow-wrap:anywhere;font-size:1em;color:#bce8db;overflow:auto;line-height:1.15}
+    #keybinds button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;border:1px solid #ffffff20;border-radius:6px;background:#172a41;color:#edf3ff;font:inherit;padding:3px 9px;min-height:1.6em;margin:2px 0;text-align:left;cursor:pointer}
+    #keybinds button span{font-size:1em;text-align:right}#keybinds button.selected{background:#80572d;border-color:#ffe0aa;color:#fff}.settings-message{color:#ffe0aa;min-height:2em}
   </style>
 </head>
 <body>
   <main id="game" aria-label="北京 CBD 双人分屏赛车">
     <canvas id="hud"></canvas>
     <div id="padStatus">1P ○ WASD　｜　2P ○ 方向键</div>
-    <div id="help"><span>手柄：摇杆/十字键转向 · RT/LT 油门/刹车<br>A 氮气 · Y 复位 · Start 暂停 · 长按 B 重开<br>1P 键盘：WASD · 空格氮气 · Y 复位</span><span>2P 键盘：方向键 · 右Shift氮气 · Enter复位<br>P / Esc 暂停 · 长按 R 0.7秒重开<br>电脑 Chrome / Edge · 按一下手柄键以连接</span></div>
+    <div id="help"><span>Y / K 键位设置 · 手柄：摇杆/十字键转向 · RT/LT 油门/刹车<br>A 氮气 · Y 复位 · Start 暂停 · 长按 B 重开<br>1P 键盘：WASD · 空格氮气 · Y 复位</span><span>2P 键盘：方向键 · 右Shift氮气 · Enter复位<br>P / Esc 暂停 · 长按 R 0.7秒重开<br>键位以设置页为准 · 按一下手柄键以连接</span></div>
   </main>
   <script src="../../gamepad-input.js"></script>
   <script src="cbd-data.js"></script>
