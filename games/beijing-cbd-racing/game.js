@@ -251,6 +251,7 @@ addEventListener('keydown',e=>{
   if(reserved.includes(e.code)||settings.open)e.preventDefault();
   const wasDown=keys.has(e.code);keys.add(e.code);
   if(settings.keydown(e,keys))return;
+  if(phase==='ready'&&e.code==='KeyK'&&!settings.open){settings.show(keys);return;}
   if(!wasDown)pressed.add(e.code);
 });
 addEventListener('keyup',e=>{keys.delete(e.code);});
@@ -351,8 +352,8 @@ function drawArrow(p,x,y){
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=p.color;ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(13,14);ctx.lineTo(0,8);ctx.lineTo(-13,14);ctx.closePath();ctx.fill();ctx.restore();
 }
 function drawMap(){
-  const x=640,y=614,scale=.055;
-  panel(560,548,160,128);
+  const x=640,y=612,scale=.045;
+  panel(578,552,124,116);
   ctx.lineWidth=7;ctx.strokeStyle='#06101caa';ctx.beginPath();
   samples.forEach((p,i)=>{const xx=x+p.x*scale,yy=y+p.z*scale;i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});ctx.closePath();ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#c0cbd2';ctx.stroke();
   DATA.landmarks.forEach(l=>{ctx.fillStyle='#f1cf8c';ctx.fillRect(x+l.p[0]*scale-2,y+l.p[1]*scale-2,4,4);});
@@ -371,17 +372,17 @@ function drawHUD(){
       return (b.passed+nearestTrack(b.pos).s/trackLength)-(a.passed+nearestTrack(a.pos).s/trackLength);
     }).findIndex(q=>q===p)+1;
     if(phase==='ready') return;
-    panel(x-8,78,128,56);text(`${p.name}  第 ${ranking} 名`,x+4,101,18,p.color);text(`圈数 ${p.lap} / 3`,x+4,124,18);
+    const px=i?1280-28-168:20;panel(px,78,128,56);text(`${p.name}  第 ${ranking} 名`,px+12,101,18,p.color);text(`圈数 ${p.lap} / 3`,px+12,124,18);
     const segment=nearestTrack(p.pos).index/SAMPLE_COUNT;
-    ctx.fillStyle='#1b5688e0';ctx.beginPath();ctx.roundRect(x+156,84,255,43,7);ctx.fill();ctx.strokeStyle='#b3d9ff99';ctx.stroke();
-    text(DATA.trackNames[Math.min(DATA.trackNames.length-1,Math.floor(segment*DATA.trackNames.length))],x+283,113,22,'#fff','center');
-    const sx=x+58,sy=604;panel(x-8,554,168,112);
+    ctx.fillStyle='#1b5688e0';ctx.beginPath();ctx.roundRect(i*640+192,84,255,43,7);ctx.fill();ctx.strokeStyle='#b3d9ff99';ctx.stroke();
+    text(DATA.trackNames[Math.min(DATA.trackNames.length-1,Math.floor(segment*DATA.trackNames.length))],i*640+320,113,22,'#fff','center');
+    const sx=px+58,sy=604;panel(px,554,168,112);
     ctx.lineWidth=4;ctx.strokeStyle='#cedfe32b';ctx.beginPath();ctx.arc(sx,sy,43,Math.PI*.78,Math.PI*2.22);ctx.stroke();
     ctx.strokeStyle=p.color;ctx.beginPath();ctx.arc(sx,sy,43,Math.PI*.78,Math.PI*.78+Math.PI*1.44*Math.min(speed/360,1));ctx.stroke();
     text(String(speed).padStart(3,'0'),sx,sy+6,32,'#fff','center');text('km/h',sx,sy+27,16,'#b9cbd5','center');
-    const nitro=ctx.createLinearGradient(x,0,x+166,0);nitro.addColorStop(0,'#2788e6');nitro.addColorStop(1,'#8bfff1');
-    ctx.fillStyle='#ffffff20';ctx.fillRect(x,647,166,5);ctx.fillStyle=nitro;ctx.fillRect(x,647,p.nitro*166,5);
-    drawArrow(p,x+145,585);text('N₂',x+145,629,20,'#98e9f6','center');
+    const nitro=ctx.createLinearGradient(px,0,px+166,0);nitro.addColorStop(0,'#2788e6');nitro.addColorStop(1,'#8bfff1');
+    ctx.fillStyle='#ffffff20';ctx.fillRect(px,647,166,5);ctx.fillStyle=nitro;ctx.fillRect(px,647,p.nitro*166,5);
+    drawArrow(p,px+145,585);text('N₂',px+145,629,20,'#98e9f6','center');
     if(p.boosting&&phase==='racing'&&!paused){
       ctx.save();ctx.beginPath();ctx.rect(i*640,0,640,H);ctx.clip();ctx.strokeStyle='#bdefff55';ctx.lineWidth=2;
       for(let j=0;j<20;j++){const a=j/20*Math.PI*2,len=45+Math.sin(visualTime*14+j)*22,cx=i*640+320,cy=360;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*280,cy+Math.sin(a)*300);ctx.lineTo(cx+Math.cos(a)*(280+len),cy+Math.sin(a)*(300+len));ctx.stroke();}ctx.restore();
@@ -424,7 +425,7 @@ function render(dt){
       const fov=62+Math.min(Math.abs(p.speed)/100,1)*10;c.fov=THREE.MathUtils.lerp(c.fov,fov,1-Math.exp(-3*dt));c.updateProjectionMatrix();
     }
     if(p.boosting&&active){c.position.x+=Math.sin(visualTime*47+p.id)*.035;c.position.y+=Math.sin(visualTime*53)*.025;}
-    const look=p.pos.clone().addScaledVector(forward,12);look.x+=forward.z*turn*80;look.z-=forward.x*turn*80;look.y=2;c.lookAt(look);
+    if(phase!=='ready'){const look=p.pos.clone().addScaledVector(forward,12);look.x+=forward.z*turn*80;look.z-=forward.x*turn*80;look.y=2;c.lookAt(look);}
   });
   statusEl.textContent=`1P ${Pad.connected?'● 手柄1':'○ WASD'}　｜　2P ${Pads[1].connected?'● 手柄2':'○ 方向键'}`;
   renderer.setScissorTest(true);

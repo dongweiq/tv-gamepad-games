@@ -83,14 +83,14 @@ export function createVisuals(scene, renderer) {
   const ground=new THREE.MeshStandardMaterial({map:noise('#242b30'),roughness:1});ground.map.repeat.set(180,180);
   const roof=new THREE.MeshStandardMaterial({color:0x202937,roughness:.88,side:THREE.DoubleSide});
   const labels=[],beacons=[];
-  function label(text,x,y,z,width=110){
+  function label(text,x,y,z,width=30){
     const map=texture(512,96,c=>{c.fillStyle='#0b1927e8';c.beginPath();c.roundRect(2,2,508,92,22);c.fill();c.strokeStyle='#bdd8df88';c.lineWidth=2;c.stroke();c.fillStyle='#ffcc83';c.beginPath();c.arc(32,48,8,0,Math.PI*2);c.fill();c.fillStyle='#fff';c.font='bold 40px "Microsoft YaHei",sans-serif';c.textAlign='center';c.fillText(text,274,63);});
     const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false}));s.position.set(x,y,z);s.scale.set(width,width*96/512,1);scene.add(s);labels.push(s);return s;
   }
   function beacon(x,y,z){const s=sprite(scene,x,y,z,7,0xff252a,.8);beacons.push(s);}
   function mappedMesh(positions,uv,colors,mat){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(colors)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);scene.add(m);return m;}
   function uvFor(positions,wall=false){const uv=[];for(let i=0;i<positions.length;i+=9){const dx=positions[i+3]-positions[i],dz=positions[i+5]-positions[i+2];const alongX=Math.abs(dx)>Math.abs(dz);for(let j=0;j<9;j+=3)uv.push((wall?(alongX?positions[i+j]:positions[i+j+2]):positions[i+j])/24,(wall?positions[i+j+1]:positions[i+j+2])/(wall?48:24));}return uv;}
-  function banner(text,parent,w,h){const map=texture(1024,128,c=>{c.fillStyle='#12314a';c.fillRect(0,0,1024,128);c.fillStyle='#d7a96d';c.fillRect(0,0,12,128);c.fillRect(1012,0,12,128);c.font='bold 68px "Microsoft YaHei",sans-serif';c.textAlign='center';c.fillStyle='#ffe2ad';c.fillText(text,512,88);});const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map,roughness:.72,metalness:.05,side:THREE.FrontSide}));m.rotation.y=Math.PI;parent.add(m);return m;}
+  function banner(text,parent,w,h){const map=texture(1024,128,c=>{c.fillStyle='#12314a';c.fillRect(0,0,1024,128);c.fillStyle='#d7a96d';c.fillRect(0,0,12,128);c.fillRect(1012,0,12,128);c.font='bold 68px "Microsoft YaHei",sans-serif';c.textAlign='center';c.fillStyle='#ffe2ad';c.fillText(text,512,88);});const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map,roughness:.72,metalness:.05,side:THREE.FrontSide}));m.rotation.y=Math.PI;m.position.z=-.05;parent.add(m);const back=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m.material);back.position.z=.05;parent.add(back);return m;}
   function trees(points){
     const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.35,.5,5,5),new THREE.MeshStandardMaterial({color:0x453b35}),points.length);
     const leaves=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x284b38,roughness:1}),points.length*3);const d=new THREE.Object3D();
